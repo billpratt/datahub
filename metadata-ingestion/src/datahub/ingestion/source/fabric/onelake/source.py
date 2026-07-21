@@ -62,6 +62,7 @@ from datahub.ingestion.source.fabric.onelake.report import (
     FabricOneLakeClientReport,
     FabricOneLakeSourceReport,
 )
+from datahub.ingestion.source.fabric.onelake.shortcuts import ShortcutLineageExtractor
 from datahub.ingestion.source.fabric.onelake.usage import FabricUsageExtractor
 from datahub.ingestion.source.state.redundant_run_skip_handler import (
     RedundantUsageRunSkipHandler,
@@ -143,7 +144,8 @@ class WarehouseSchemaKey(WarehouseKey):
 @capability(SourceCapability.PLATFORM_INSTANCE, "Enabled by default")
 @capability(
     SourceCapability.LINEAGE_FINE,
-    "Extracted from view definitions via SQL parsing when `extract_views` is enabled",
+    "Extracted from view definitions via SQL parsing when `extract_views` is enabled, "
+    "and from OneLake shortcuts when `extract_shortcuts` is enabled",
 )
 @capability(
     SourceCapability.USAGE_STATS,
@@ -221,6 +223,13 @@ class FabricOneLakeSource(StatefulIngestionSourceBase):
             aggregator=self.aggregator,
             report=self.report,
             redundant_run_skip_handler=self.redundant_usage_run_skip_handler,
+        )
+
+        self._shortcut_extractor = ShortcutLineageExtractor(
+            config=config,
+            report=self.report,
+            client=self.client,
+            normalizer=self._norm,
         )
 
         # Resolved at the start of get_workunits_internal(); see comment there.
@@ -463,6 +472,12 @@ class FabricOneLakeSource(StatefulIngestionSourceBase):
                 schema_client=schema_client,
                 schema_map=schema_map,
                 emitted_schemas=emitted_schemas,
+            )
+
+        # Process shortcuts (lineage from source table → shortcut table)
+        if self.config.extract_shortcuts:
+            yield from self._shortcut_extractor.process_shortcuts(
+                workspace, lakehouse.id, schema_map
             )
 
         self._extract_item_usage(

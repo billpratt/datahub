@@ -12,9 +12,11 @@ from datahub.ingestion.source.fabric.common.auth import (
 from datahub.ingestion.source.fabric.common.base_client import BaseFabricClient
 from datahub.ingestion.source.fabric.onelake.models import (
     FabricLakehouse,
+    FabricShortcut,
     FabricTable,
     FabricWarehouse,
     FabricWorkspace,
+    OneLakeShortcutTarget,
 )
 from datahub.ingestion.source.fabric.onelake.report import FabricOneLakeClientReport
 
@@ -505,4 +507,64 @@ class OneLakeClient(BaseFabricClient):
             raise
         except Exception as e:
             logger.error(f"Failed to list tables for warehouse {warehouse_id}: {e}")
+            raise
+
+    def list_shortcuts(
+        self, workspace_id: str, item_id: str
+    ) -> Iterator[FabricShortcut]:
+        """List shortcuts in a lakehouse, filtered to Tables/ path.
+
+        Reference: https://learn.microsoft.com/en-us/rest/api/fabric/core/onelake-shortcuts/list-shortcuts
+
+        Args:
+            workspace_id: Workspace GUID
+            item_id: Lakehouse GUID
+
+        Yields:
+            FabricShortcut objects for table-level shortcuts
+        """
+        logger.info(f"Listing shortcuts for item {item_id} in workspace {workspace_id}")
+        endpoint = f"workspaces/{workspace_id}/items/{item_id}/shortcuts"
+
+        try:
+            for shortcut_data in self._paginate(
+                endpoint, params={"parentPath": "Tables"}
+            ):
+                target = shortcut_data.get("target", {})
+                target_type = target.get("type", "")
+
+                onelake_target: Optional[OneLakeShortcutTarget] = None
+                onelake_data = target.get("oneLake")
+                if onelake_data:
+                    onelake_target = OneLakeShortcutTarget(
+                        workspace_id=onelake_data.get("workspaceId", ""),
+                        item_id=onelake_data.get("itemId", ""),
+                        path=onelake_data.get("path", ""),
+                    )
+
+                yield FabricShortcut(
+                    name=shortcut_data.get("name", ""),
+                    path=shortcut_data.get("path", ""),
+                    target_type=target_type,
+                    is_shortcut_transform=shortcut_data.get(
+                        "isShortcutTransform", False
+                    ),
+                    onelake_target=onelake_target,
+                )
+        except requests.exceptions.HTTPError as e:
+            if e.response is not None and e.response.status_code == 404:
+                logger.warning(
+                    f"Shortcuts endpoint returned 404 for item {item_id}. "
+                    "Item type may not support shortcuts."
+                )
+                return
+            self.report.report_error()
+            logger.error(
+                f"HTTP error {e.response.status_code} listing shortcuts "
+                f"for item {item_id}: {e.response.text}"
+            )
+            raise
+        except Exception as e:
+            self.report.report_error()
+            logger.error(f"Failed to list shortcuts for item {item_id}: {e}")
             raise

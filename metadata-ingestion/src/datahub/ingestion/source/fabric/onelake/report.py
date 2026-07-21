@@ -45,6 +45,8 @@ class FabricOneLakeSourceReport(StaleEntityRemovalSourceReport):
     schemas_scanned: int = 0
     tables_scanned: int = 0
     views_scanned: int = 0
+    shortcuts_scanned: int = 0
+    shortcuts_skipped: int = 0
 
     # Filtered entities
     filtered_workspaces: LossyList[str] = field(default_factory=LossyList)
@@ -132,6 +134,14 @@ class FabricOneLakeSourceReport(StaleEntityRemovalSourceReport):
     def report_view_missing_definition(self, view_name: str) -> None:
         """Record a view whose SQL definition was unavailable for lineage parsing."""
         self.views_missing_definition.append(view_name)
+
+    def report_shortcut_scanned(self) -> None:
+        """Increment shortcuts scanned counter."""
+        self.shortcuts_scanned += 1
+
+    def report_shortcut_skipped(self) -> None:
+        """Increment counter for shortcuts that were skipped."""
+        self.shortcuts_skipped += 1
 
     def report_api_call(self) -> None:
         """Track an API call."""

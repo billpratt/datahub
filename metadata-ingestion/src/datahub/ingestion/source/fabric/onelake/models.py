@@ -37,7 +37,6 @@ class FabricItem:
     type: Literal["Lakehouse", "Warehouse"]  # Item type
     workspace_id: str
     description: Optional[str] = None
-    # TODO: Add support for shortcuts when available in API
 
 
 @dataclass
@@ -100,6 +99,29 @@ class FabricView:
     item_id: str
     workspace_id: str
     view_definition: Optional[str] = None
+
+
+@dataclass
+class OneLakeShortcutTarget:
+    """Target details for a OneLake shortcut."""
+
+    workspace_id: str
+    item_id: str
+    path: str
+
+
+@dataclass
+class FabricShortcut:
+    """Microsoft Fabric OneLake shortcut metadata.
+
+    Reference: https://learn.microsoft.com/en-us/rest/api/fabric/core/onelake-shortcuts/list-shortcuts
+    """
+
+    name: str
+    path: str
+    target_type: str
+    is_shortcut_transform: bool = False
+    onelake_target: Optional[OneLakeShortcutTarget] = None
 
 
 @dataclass

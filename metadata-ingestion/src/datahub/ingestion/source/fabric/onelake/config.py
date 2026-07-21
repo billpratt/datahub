@@ -206,6 +206,15 @@ class FabricOneLakeSourceConfig(
         ),
     )
 
+    extract_shortcuts: bool = Field(
+        default=True,
+        description=(
+            "Whether to extract OneLake shortcuts and emit lineage edges. "
+            "Shortcuts are modeled as upstream lineage from the source table "
+            "to the shortcut table."
+        ),
+    )
+
     extract_schemas: bool = Field(
         default=True,
         description="Whether to extract schema containers. "
